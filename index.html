@@ -24,6 +24,7 @@
 
 <script src="data.js"></script>
 <script src="config.js"></script>
+<script src="audio.js"></script>
 <script>
 {
 const M = window.MENU, CFG = window.APP_CONFIG || {};
@@ -108,21 +109,42 @@ function pickVoices() {
   } catch (e) {}
 }
 try { pickVoices(); speechSynthesis.onvoiceschanged = pickVoices; } catch (e) {}
-function sayAll(segs) {
+/* Recorded voice (Simran for guest lines, Kabir for the trainer) plays from window.AUD.
+   Any text without a recording falls back to the phone's own voice. */
+const AU = new Audio(); AU.preload = "auto";
+let SEQ = 0;
+function hush() { SEQ++; try { AU.pause(); } catch (e) {} try { speechSynthesis.cancel(); } catch (e) {} }
+function ttsSeg(t, l, done) {
   try {
-    speechSynthesis.cancel(); pickVoices();
-    for (const [t, l] of segs) {
-      if (!t) continue;
-      const u = new SpeechSynthesisUtterance(t);
-      u.lang = l === "en" ? "en-IN" : "hi-IN";
-      const v = l === "en" ? VO.en : VO.hi; if (v) u.voice = v;
-      u.rate = S ? S.rate : 0.9;
-      speechSynthesis.speak(u);
-    }
-  } catch (e) {}
+    pickVoices();
+    const u = new SpeechSynthesisUtterance(t);
+    u.lang = l === "en" ? "en-IN" : "hi-IN";
+    const v = l === "en" ? VO.en : VO.hi; if (v) u.voice = v;
+    u.rate = S && S.rate < 0.85 ? 0.8 : 0.95;
+    u.onend = u.onerror = done;
+    speechSynthesis.speak(u);
+  } catch (e) { done(); }
+}
+function sayAll(segs) {
+  hush();
+  const my = SEQ, list = segs.filter(x => x && x[0]);
+  // One voice per sentence: use the recording only when every part of it is recorded.
+  const rec = list.every(x => window.AUD && window.AUD[x[0]]);
+  let i = 0;
+  const next = () => {
+    if (my !== SEQ || i >= list.length) return;
+    const [t, l] = list[i++], f = rec && window.AUD[t];
+    const go = () => setTimeout(next, 180);
+    if (!f) { ttsSeg(t, l, go); return; }
+    AU.onended = go;
+    AU.onerror = () => { if (my === SEQ) ttsSeg(t, l, go); };
+    AU.src = f;
+    AU.playbackRate = S && S.rate < 0.85 ? 0.85 : 1;
+    const p = AU.play(); if (p && p.catch) p.catch(() => { if (my === SEQ) ttsSeg(t, l, go); });
+  };
+  next();
 }
 const speak = (t, l) => sayAll([[t, l]]);
-const hush = () => { try { speechSynthesis.cancel(); } catch (e) {} };
 const lineVoice = it => S.lang === "en" ? [it.en, "en"] : [it.hv, "hi"];
 document.addEventListener("click", e => {
   const b = e.target.closest("[data-say]");
@@ -208,7 +230,7 @@ function makeQ(it, pool) {
     return { t, it: it.id, q, qv, a: it.pair, ...opts([it.pair, ...o].map(p => [p, [[p, "en"]]])) };
   }
   return { t: "price", it: it.id, q: `What is the price of ${it.name}?`, qv: [[it.name, "en"], ["का प्राइस कितना है?", "hi"]], a: "₹" + it.price,
-    ...opts([it, ...others(it, 2, pool.filter(x => priceOk(x.price)), x => x.price)].map(x => ["₹" + x.price, [[x.price + " rupees", "en"]]])) };
+    ...opts([it, ...others(it, 2, pool.filter(x => priceOk(x.price)), x => x.price)].map(x => ["₹" + x.price, [[x.price + " रुपये", "hi"]]])) };
 }
 function markQ(ids) {
   const its = ids.map(i => IT[i]);
@@ -377,8 +399,9 @@ function bindScore() {
   $$("[data-rate]").forEach(b => b.onclick = () => { S.rate = +b.dataset.rate; save(); render(); speak("आवाज़ की स्पीड ठीक है?", "hi"); });
   $("#vtest").onclick = () => {
     pickVoices();
-    $("#vinfo").textContent = VO.hi ? `Hindi voice: ${VO.hi.name}` : "No Hindi voice on this phone. See the setup guide to add one.";
-    sayAll([["नमस्ते! यह हिंदी आवाज़ है।", "hi"], ["Paneer Butter Masala", "en"]]);
+    const demo = M.items.find(x => x.name === "Paneer Butter Masala"), rec = demo && window.AUD && window.AUD[demo.hv];
+    $("#vinfo").textContent = rec ? "Dish lines play in a recorded human voice. Other parts use this phone's voice." : VO.hi ? `Hindi voice: ${VO.hi.name}` : "No Hindi voice on this phone. See the setup guide to add one.";
+    sayAll(rec ? [[demo.hv, "hi"]] : [["नमस्ते! यह हिंदी आवाज़ है।", "hi"]]);
   };
   $("#logout").onclick = () => { if (!$("#logout").dataset.sure) { $("#logout").dataset.sure = 1; $("#logout").textContent = "Tap again to log out"; return; } LS.set("ema.user", null); user = null; location.hash = ""; boot(); };
 }
