@@ -1,0 +1,23 @@
+{
+  "name": "Rajhans Academy",
+  "short_name": "Rajhans Academy",
+  "description": "Menu knowledge and selling training for Rajhans hospitality staff.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#17110d",
+  "theme_color": "#17110d",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
