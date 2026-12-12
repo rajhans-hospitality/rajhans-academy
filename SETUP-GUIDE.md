@@ -63,16 +63,30 @@ Upload the changed file to the website (GitHub). The login screen now asks for *
 
 ## How staff use it (simple flow)
 
-The staff screens are in simple Hinglish with big buttons and voice. Manager screens, the Google Sheet and this guide stay in English.
+Buttons and screen messages are in simple English. The lines staff say to guests are shown in Hinglish, and the voice speaks them in proper Hindi. Manager screens and the Google Sheet are in English.
 
-1. **Login once:** Employee code + 4-digit PIN on a big number keypad. The phone remembers it.
+1. **Login once:** Employee code, then the 4-digit PIN on a big number keypad, then **Login**. The phone remembers it.
 2. **Intro:** 3 short screens with voice explain the rules the first time.
-3. **Home:** one big button – "Shuru karo" – opens today's lesson.
-4. **Lesson:** one dish per screen. The Hinglish line plays by itself; staff repeat it out loud and tap "Aage".
-5. **Quiz:** 3 answers per question, a "Sawaal suno" button reads it aloud, 8 of 10 correct = pass. Unlimited retries.
-6. **"Madad" button** on every main screen tells them, by voice, what to do there.
+3. **Home:** one big **Start** button opens today's lesson.
+4. **Lesson:** one dish per screen. The line plays by itself; staff repeat it out loud and tap **Next**.
+5. **Quiz:** 3 answers per question. **Listen to question** reads the question and the 3 answers aloud. 8 of 10 correct = pass. Unlimited retries.
+6. **Help** button on every main screen tells them, by voice, what to do there.
 
-Tabs: **Seekho** (lessons), **Menu** (look up any dish), **Mera Score** (stars, medals, practice). Managers also get **Team**.
+Tabs: **Learn**, **Menu**, **My Score**. Managers also get **Team**.
+
+## Make the Hindi voice sound right (do this on every staff phone once)
+
+The app uses the phone's own Hindi voice. If the phone has no Hindi voice, the lines will not play properly.
+
+**Android**
+1. Open **Settings** and search for **Text-to-speech**.
+2. Set **Preferred engine** to **Speech Services by Google**.
+3. Tap the gear icon next to it, open **Install voice data**, choose **Hindi (India)** and download it.
+4. In the app, open **My Score > Test the voice**. It should say "Namaste" in Hindi and show the Hindi voice name.
+
+**iPhone**
+1. Open **Settings > Accessibility > Spoken Content > Voices > Hindi** and download a voice (for example Lekha).
+2. Test it in the app with **My Score > Test the voice**.
 
 ## How the manager uses it
 

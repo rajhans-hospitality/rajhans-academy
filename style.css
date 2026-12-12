@@ -239,3 +239,8 @@ details.more .kp div:first-child{border-top:0}
 .res .btn.big{font-family:inherit;font-size:21px;line-height:1.2}
 .help{width:auto;height:48px;border-radius:99px;padding:0 14px;gap:6px;display:inline-flex;align-items:center;font-weight:600;font-size:15px}
 .help svg{width:22px;height:22px}
+.keypad{gap:8px;margin-top:10px}
+.keypad button{min-height:54px;font-size:24px}
+.login .card{padding:16px}
+.login img{width:110px}
+.login h1{font-size:30px}

@@ -1,5 +1,5 @@
 // Offline cache for Rajhans Academy.
-const CACHE = "ra-v4";
+const CACHE = "ra-v5";
 const CORE = ["./", "index.html", "style.css", "data.js", "config.js", "manifest.json", "icon-192.png", "icon-512.png"];
 
 self.addEventListener("install", e => {

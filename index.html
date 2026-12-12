@@ -4,7 +4,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Rajhans Academy</title>
-<meta name="claude:search" content="Rajhans Academy is a very simple mobile training app for restaurant stewards and captains to learn every dish and drink on the menu. Staff open today's lesson with one big button, hear each dish line read aloud in Hinglish, and answer three-choice quizzes; managers track scores and certification. Styled with an espresso header, gold accents and white cards.">
 <meta name="theme-color" content="#17110d">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -35,8 +34,8 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt
 const IT = Object.fromEntries(M.items.map(i => [i.id, i]));
 const STEP = Object.fromEntries(M.steps.map(s => [s.id, s]));
 const ORDER = M.steps.map(s => s.id);
-const MARK = {C:"Chef special", J:"Jain ho sakta hai", S:"Teekha", V:"Vegan", B:"Bartender special"};
-const TITLE = {t1:"Test 1 – Din 1 se 5", t2:"Test 2 – Poora khana", d17:"Bechne ke 7 mauke", d18:"Guest ke sawaal", d19:"Poori table ki practice", final:"Final Test"};
+const MARK = {C:"Chef special", J:"Jain possible", S:"Spicy", V:"Vegan", B:"Bartender special"};
+const TITLE = {t1:"Test 1 – Days 1 to 5", t2:"Test 2 – All food", d17:"7 selling moments", d18:"Guest questions", d19:"Full table practice", final:"Final Test"};
 const stepTitle = id => TITLE[id] || STEP[id].title;
 const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const pick = (a, n) => shuffle(a).slice(0, n);
@@ -44,6 +43,7 @@ const ymd = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0
 const today = () => ymd(new Date());
 const addDays = (s, n) => { const d = new Date(s + "T12:00:00"); d.setDate(d.getDate() + n); return ymd(d); };
 const need = n => Math.ceil(n * 0.8);
+const plural = (n, w) => `${n} ${w}${n === 1 ? "" : w.endsWith("sh") ? "es" : "s"}`;
 
 /* icons */
 const IC = {
@@ -62,10 +62,10 @@ const IC = {
   next:'<path d="M9 5l7 7-7 7"/>',
   play:'<path d="M7 4l13 8-13 8z" fill="currentColor"/>',
   clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
-  ear:'<path d="M8 10a4 4 0 1 1 8 0c0 3-3 3.5-3 6a2.5 2.5 0 0 1-5 0"/>',
   quiz:'<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9 12l2 2 4-4"/>',
   repeat:'<path d="M4 12a8 8 0 0 1 14-5l2 2M20 12a8 8 0 0 1-14 5l-2-2"/><path d="M20 4v5h-5M4 20v-5h5"/>',
-  guide:'<path d="M5 4h10l4 4v12H5z"/><path d="M9 12h6M9 16h4"/>'
+  guide:'<path d="M5 4h10l4 4v12H5z"/><path d="M9 12h6M9 16h4"/>',
+  login:'<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="M10 17l5-5-5-5M15 12H3"/>'
 };
 const ic = (n, sz) => `<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"${sz ? ` style="width:${sz}px;height:${sz}px"` : ""}>${IC[n]}</svg>`;
 
@@ -97,26 +97,40 @@ async function flush() {
 }
 window.addEventListener("online", flush);
 
-/* voice */
-function speak(text, lang) {
+/* voice: Hindi parts are spoken from Devanagari text by a Hindi voice,
+   English names and lines by an Indian English voice. */
+const VO = { hi: null, en: null };
+function pickVoices() {
   try {
-    const u = new SpeechSynthesisUtterance(text);
-    const vs = speechSynthesis.getVoices();
-    const want = lang === "en" ? ["en-IN", "en-GB", "en-US"] : ["hi-IN", "en-IN"];
-    for (const w of want) { const v = vs.find(x => x.lang.replace("_", "-") === w); if (v) { u.voice = v; u.lang = w; break; } }
-    u.rate = S ? S.rate : 0.9;
-    speechSynthesis.cancel(); speechSynthesis.speak(u);
+    const vs = speechSynthesis.getVoices(), L = v => v.lang.replace("_", "-").toLowerCase();
+    VO.hi = vs.find(v => L(v) === "hi-in" && /google/i.test(v.name)) || vs.find(v => L(v) === "hi-in") || vs.find(v => L(v).startsWith("hi")) || null;
+    VO.en = vs.find(v => L(v) === "en-in") || vs.find(v => L(v) === "en-gb") || vs.find(v => L(v).startsWith("en")) || null;
   } catch (e) {}
 }
+try { pickVoices(); speechSynthesis.onvoiceschanged = pickVoices; } catch (e) {}
+function sayAll(segs) {
+  try {
+    speechSynthesis.cancel(); pickVoices();
+    for (const [t, l] of segs) {
+      if (!t) continue;
+      const u = new SpeechSynthesisUtterance(t);
+      u.lang = l === "en" ? "en-IN" : "hi-IN";
+      const v = l === "en" ? VO.en : VO.hi; if (v) u.voice = v;
+      u.rate = S ? S.rate : 0.9;
+      speechSynthesis.speak(u);
+    }
+  } catch (e) {}
+}
+const speak = (t, l) => sayAll([[t, l]]);
 const hush = () => { try { speechSynthesis.cancel(); } catch (e) {} };
-try { speechSynthesis.getVoices(); } catch (e) {}
+const lineVoice = it => S.lang === "en" ? [it.en, "en"] : [it.hv, "hi"];
 document.addEventListener("click", e => {
   const b = e.target.closest("[data-say]");
-  if (b) { const it = IT[b.dataset.say]; if (it) speak(b.dataset.l === "en" ? it.en : it.hi, b.dataset.l); return; }
-  const c = e.target.closest("[data-sp]");
-  if (c) speak(c.dataset.sp, c.dataset.l);
+  if (b) { const it = IT[b.dataset.say]; if (it) speak(b.dataset.l === "en" ? it.en : it.hv, b.dataset.l); return; }
+  const c = e.target.closest("[data-vt]");
+  if (c) speak(c.dataset.vt, c.dataset.vl || "hi");
 });
-const help = t => `<button class="help" data-sp="${esc(t)}" data-l="hi" aria-label="Madad – is screen pe kya karna hai suno">${ic("spk")} Madad</button>`;
+const help = t => `<button class="help" data-vt="${esc(t)}" data-vl="hi" aria-label="Help – listen to what to do on this screen">${ic("spk")} Help</button>`;
 
 /* progress */
 const passed = id => !!(S.steps[id] && S.steps[id].passed);
@@ -149,27 +163,28 @@ function photo(it, cls) {
 const chips = it => it.marks.length ? `<div class="chips">${it.marks.map(m => `<span class="chip ${m}">${MARK[m]}</span>`).join("")}</div>` : "";
 const money = p => (/\d/.test(p) ? "₹" : "") + p;
 function dishCard(it) {
-  const first = S.lang === "en" ? it.en : it.hi, other = S.lang === "en" ? it.hi : it.en;
+  const en = S.lang === "en";
   return `<article class="card dish one">${photo(it)}<div class="b">
     <div class="row"><h2>${esc(it.name)}</h2><span class="price">${esc(money(it.price))}</span></div>${chips(it)}
-    <div class="say"><div class="lbl">Guest ko bolo</div><p>${esc(first)}</p>
-      <button class="btn gold bigspk" data-say="${it.id}" data-l="${S.lang === "en" ? "en" : "hi"}">${ic("spk", 24)} Suno</button></div>
-    <details class="more"><summary>Aur jaano</summary>
-      <div class="kp"><div><b>${S.lang === "en" ? "Hinglish" : "English"}</b><span>${esc(other)} <button class="btn ghost" style="min-height:44px;margin-top:8px;font-size:15px" data-say="${it.id}" data-l="${S.lang === "en" ? "hi" : "en"}">${ic("spk", 18)} Suno</button></span></div>
-      <div><b>Yaad rakho</b><span>${esc(it.key)}</span></div><div><b>${it.bev ? "Kiske liye" : "Saath mein"}</b><span>${esc(it.pair)}</span></div></div>
+    <div class="say"><div class="lbl">Say to guest</div><p>${esc(en ? it.en : it.hi)}</p>
+      <button class="btn gold bigspk" data-say="${it.id}" data-l="${en ? "en" : "hi"}">${ic("spk", 24)} Listen</button></div>
+    <details class="more"><summary>More</summary>
+      <div class="kp"><div><b>${en ? "Hinglish" : "English"}</b><span>${esc(en ? it.hi : it.en)} <button class="btn ghost" style="min-height:44px;margin-top:8px;font-size:15px" data-say="${it.id}" data-l="${en ? "hi" : "en"}">${ic("spk", 18)} Listen</button></span></div>
+      <div><b>Remember</b><span>${esc(it.key)}</span></div><div><b>${it.bev ? "Best for" : "Goes with"}</b><span>${esc(it.pair)}</span></div></div>
     </details></div></article>`;
 }
 
-/* question generator – 3 choices, Hinglish */
+/* question generator – 3 choices; each option carries its own voice */
 const priceOk = p => /^\d+$/.test(p);
 const pairOk = it => !/^(Suggest|Any |Everyone|At seating)/.test(it.pair);
-function distract(it, n, pool, f) {
+function others(it, n, pool, f) {
   const same = pool.filter(x => x.id !== it.id && x.cat === it.cat && f(x));
   const near = pool.filter(x => x.id !== it.id && x.bev === it.bev && f(x));
   const out = [], seen = new Set([f(it)]);
-  for (const x of shuffle(same).concat(shuffle(near))) { const v = f(x); if (v && !seen.has(v)) { seen.add(v); out.push(v); } if (out.length >= n) break; }
+  for (const x of shuffle(same).concat(shuffle(near))) { const v = f(x); if (v && !seen.has(v)) { seen.add(v); out.push(x); } if (out.length >= n) break; }
   return out;
 }
+function opts(list) { const s = shuffle(list); return { o: s.map(x => x[0]), ov: s.map(x => x[1]) }; }
 function makeQ(it, pool) {
   const types = ["line", "line", "en", "listen"];
   if (it.img) types.push("photo", "photo");
@@ -177,31 +192,34 @@ function makeQ(it, pool) {
   if (priceOk(it.price)) types.push("price");
   types.push("desc");
   const t = types[Math.floor(Math.random() * types.length)];
-  const nm = x => x.name;
-  const names = () => shuffle([it.name, ...distract(it, 2, pool, nm)]);
-  if (t === "photo") return { t, it: it.id, img: it.img, q: "Yeh kaunsi dish hai?", a: it.name, o: names() };
-  if (t === "line") return { t, it: it.id, line: it.hi, q: "Yeh line kis dish ke baare mein hai?", a: it.name, o: names() };
-  if (t === "en") return { t, it: it.id, line: it.en, q: "Yeh English line kis dish ke liye hai?", a: it.name, o: names() };
-  if (t === "listen") return { t, it: it.id, say: it.hi, q: "Line suno aur sahi naam chuno.", a: it.name, o: names() };
-  if (t === "desc") return { t, it: it.id, q: `Guest poochhe: "${it.name} kya hai?" Aap kya bologe?`, a: it.hi, o: shuffle([it.hi, ...distract(it, 2, pool, x => x.hi)]) };
+  const nameOpts = () => opts([it, ...others(it, 2, pool, x => x.name)].map(x => [x.name, [[x.name, "en"]]]));
+  if (t === "photo") return { t, it: it.id, img: it.img, q: "Which dish is this?", qv: [["यह कौन सी डिश है?", "hi"]], a: it.name, ...nameOpts() };
+  if (t === "line") return { t, it: it.id, line: it.hi, q: "Which dish is this line about?", qv: [[it.hv, "hi"], ["यह लाइन किस डिश के बारे में है?", "hi"]], a: it.name, ...nameOpts() };
+  if (t === "en") return { t, it: it.id, line: it.en, q: "Which dish is this English line for?", qv: [[it.en, "en"], ["यह इंग्लिश लाइन किस डिश के लिए है?", "hi"]], a: it.name, ...nameOpts() };
+  if (t === "listen") return { t, it: it.id, say: it.hv, q: "Play the line and pick the right dish.", qv: [["लाइन सुनो और सही डिश चुनो।", "hi"]], a: it.name, ...nameOpts() };
+  if (t === "desc") return { t, it: it.id, q: `Guest asks: "What is ${it.name}?" What will you say?`, qv: [["गेस्ट पूछे:", "hi"], [it.name, "en"], ["क्या है? आप क्या बोलोगे?", "hi"]], a: it.hi, ...opts([it, ...others(it, 2, pool, x => x.hi)].map(x => [x.hi, [[x.hv, "hi"]]])) };
   if (t === "pair") {
     const words = s => new Set(s.toLowerCase().split(/[^a-z]+/).filter(w => w.length > 3));
     const mine = words(it.pair);
     const cand = shuffle(pool.filter(x => x.cat !== it.cat && x.bev === it.bev && pairOk(x) && ![...words(x.pair)].some(w => mine.has(w))));
     const o = []; for (const x of cand) { if (!o.includes(x.pair)) o.push(x.pair); if (o.length >= 2) break; }
-    return { t, it: it.id, q: it.bev ? `${it.name} kiske liye best hai?` : `Guest ne ${it.name} order kiya. Saath mein kya suggest karoge?`, a: it.pair, o: shuffle([it.pair, ...o]) };
+    const q = it.bev ? `Who is ${it.name} best for?` : `Guest ordered ${it.name}. What will you suggest with it?`;
+    const qv = it.bev ? [[it.name, "en"], ["किसके लिए बेस्ट है?", "hi"]] : [["गेस्ट ने", "hi"], [it.name, "en"], ["ऑर्डर किया। साथ में क्या सजेस्ट करोगे?", "hi"]];
+    return { t, it: it.id, q, qv, a: it.pair, ...opts([it.pair, ...o].map(p => [p, [[p, "en"]]])) };
   }
-  return { t: "price", it: it.id, q: `${it.name} ka price kitna hai?`, a: "₹" + it.price, o: shuffle(["₹" + it.price, ...distract(it, 2, pool.filter(x => priceOk(x.price)), x => x.price).map(p => "₹" + p)]) };
+  return { t: "price", it: it.id, q: `What is the price of ${it.name}?`, qv: [[it.name, "en"], ["का प्राइस कितना है?", "hi"]], a: "₹" + it.price,
+    ...opts([it, ...others(it, 2, pool.filter(x => priceOk(x.price)), x => x.price)].map(x => ["₹" + x.price, [[x.price + " rupees", "en"]]])) };
 }
 function markQ(ids) {
   const its = ids.map(i => IT[i]);
   const ms = shuffle(["C", "J", "S", "V", "B"]).filter(m => its.some(x => x.marks.includes(m)) && its.filter(x => !x.marks.includes(m)).length >= 2);
   if (!ms.length) return null;
   const m = ms[0], yes = pick(its.filter(x => x.marks.includes(m)), 1)[0], no = pick(its.filter(x => !x.marks.includes(m)), 2);
-  const w = { C: "Kaunsi dish Chef special hai?", J: "Kaunsi dish Jain ban sakti hai?", S: "Kaunsi dish teekhi hai?", V: "Kaunsi dish Vegan hai?", B: "Kaunsa drink Bartender special hai?" }[m];
-  return { t: "mark", it: yes.id, q: w, a: yes.name, o: shuffle([yes.name, ...no.map(x => x.name)]) };
+  const q = { C: "Which dish is a Chef special?", J: "Which dish can be made Jain?", S: "Which dish is spicy?", V: "Which dish is Vegan?", B: "Which drink is a Bartender special?" }[m];
+  const qv = { C: "कौन सी डिश शेफ़ स्पेशल है?", J: "कौन सी डिश जैन बन सकती है?", S: "कौन सी डिश तीखी है?", V: "कौन सी डिश वीगन है?", B: "कौन सा ड्रिंक बारटेंडर स्पेशल है?" }[m];
+  return { t: "mark", it: yes.id, q, qv: [[qv, "hi"]], a: yes.name, ...opts([yes, ...no].map(x => [x.name, [[x.name, "en"]]])) };
 }
-const scenQ = s => ({ t: "scen", q: s.hq, a: s.ho[s.a], o: shuffle(s.ho), why: s.hwhy });
+const scenQ = s => ({ t: "scen", q: s.q, qv: [[s.qv, "hi"]], a: s.ho[s.a], why: s.why, wv: s.wv, ...opts(s.ho.map((o, k) => [o, [[s.hov[k], "hi"]]])) });
 function stepItems(step) {
   if (step.items) return step.items;
   const from = step.from === "all" || !step.from ? ORDER.filter(id => STEP[id].items) : step.from;
@@ -216,11 +234,13 @@ function buildQuiz(step, n) {
   for (const id of pick(ids, n)) { if (qs.length >= n) break; qs.push(makeQ(IT[id], M.items)); }
   return shuffle(qs).slice(0, n);
 }
+const NUMV = ["एक", "दो", "तीन"];
+const questionVoice = q => [...q.qv, ...q.ov.flatMap((v, k) => [[NUMV[k] + ":", "hi"], ...v])];
 
 /* shell */
 function shell(show) {
   const isMgr = user && /manager|trainer|admin/i.test(user.role || "");
-  const tabs = [["home", "learn", "Seekho"], ["menu", "menu", "Menu"], ["score", "me", "Mera Score"]];
+  const tabs = [["home", "learn", "Learn"], ["menu", "menu", "Menu"], ["score", "me", "My Score"]];
   if (isMgr) tabs.push(["manager", "mgr", "Team"]);
   $("#tabrow").innerHTML = tabs.map(([h, i, l]) => `<a href="#${h}" data-t="${h}">${ic(i, 26)}<span>${l}</span></a>`).join("");
   $("#top").hidden = false; $("#tabs").hidden = !show;
@@ -233,21 +253,21 @@ const setTab = h => $$("#tabs a").forEach(a => a.classList.toggle("on", a.datase
 
 /* ---------- intro ---------- */
 const INTRO = [
-  ["clock", "Roz ek lesson", "Sirf 10–15 minute. Har din ek naya lesson khulega."],
-  ["spk", "Dekho aur suno", "Dish ki photo dekho. Suno button dabao. Line ko zor se bolo."],
-  ["quiz", "Chhota quiz", "3 jawab mein se sahi chuno. 10 mein se 8 sahi – pass! Agla din khul jaayega."]
+  ["clock", "One lesson a day", "Only 10–15 minutes. A new lesson opens every day.", "रोज़ एक लेसन। सिर्फ़ दस से पंद्रह मिनट। हर दिन एक नया लेसन खुलेगा।"],
+  ["spk", "Look and listen", "See the dish photo. Press Listen. Say the line out loud.", "डिश की फ़ोटो देखो। लिसन बटन दबाओ। लाइन को ज़ोर से बोलो।"],
+  ["quiz", "Short quiz", "Pick the right answer from 3. Get 8 out of 10 right to pass. Then the next day opens.", "तीन जवाब में से सही जवाब चुनो। दस में से आठ सही, तो पास। फिर अगला दिन खुल जाएगा।"]
 ];
 let introI = 0;
 function vIntro() {
-  const [i, h, p] = INTRO[introI];
+  const [i, h, p, v] = INTRO[introI];
   return `<div class="intro"><div class="ico">${ic(i)}</div><h1>${esc(h)}</h1><p>${esc(p)}</p>
     <div class="dotsrow">${INTRO.map((x, k) => `<i class="${k === introI ? "on" : ""}"></i>`).join("")}</div>
-    <button class="btn ghost" data-sp="${esc(h + ". " + p)}" data-l="hi">${ic("spk", 22)} Suno</button>
-    <button class="btn gold big" id="inext">${introI < INTRO.length - 1 ? "Aage" : "Chalo shuru karein"} ${ic("next", 22)}</button></div>`;
+    <button class="btn ghost" data-vt="${esc(v)}" data-vl="hi">${ic("spk", 22)} Listen</button>
+    <button class="btn gold big" id="inext">${introI < INTRO.length - 1 ? "Next" : "Let's start"} ${ic("next", 22)}</button></div>`;
 }
 function bindIntro() {
   $("#inext").onclick = () => {
-    if (introI < INTRO.length - 1) { introI++; $("#view").innerHTML = vIntro(); bindIntro(); const [, h, p] = INTRO[introI]; speak(h + ". " + p, "hi"); }
+    if (introI < INTRO.length - 1) { introI++; $("#view").innerHTML = vIntro(); bindIntro(); speak(INTRO[introI][3], "hi"); }
     else { S.intro = true; save(); location.hash = "#home"; render(); }
   };
 }
@@ -255,31 +275,31 @@ function bindIntro() {
 /* ---------- home ---------- */
 function vHome() {
   const cur = curStep(), due = dueRev().length, done = nPassed(), tot = ORDER.length;
-  let h = `<div class="hrow"><h2>Namaste, ${esc(user.name.split(" ")[0])}</h2>${help("Yeh aapka aaj ka lesson hai. Bada sunehra button Shuru karo dabao.")}</div>`;
+  let h = `<div class="hrow"><h2>Hello, ${esc(user.name.split(" ")[0])}</h2>${help("यह आपका आज का लेसन है। स्टार्ट बटन दबाओ।")}</div>`;
   if (cur) {
     const s = STEP[cur];
-    const sub = s.items ? `${s.items.length} dish · ${qCount(s)} sawaal` : s.type === "test" ? `${s.n} sawaal · ${need(s.n)} sahi = pass` : "Suno, seekho, phir sawaal";
-    h += `<section class="today"><div class="eyebrow">Aaj ka lesson · Din ${s.day}</div><h1>${esc(stepTitle(cur))}</h1><p>${esc(sub)}</p>
-      <a class="btn gold big" href="#step-${cur}">${ic("play", 22)} ${done ? "Shuru karo" : "Pehla lesson shuru karo"}</a></section>`;
+    const sub = s.items ? `${plural(s.items.length, "dish")} · ${plural(qCount(s), "question")}` : s.type === "test" ? `${s.n} questions · ${need(s.n)} correct to pass` : "Listen, learn, then questions";
+    h += `<section class="today"><div class="eyebrow">Today's lesson · Day ${s.day}</div><h1>${esc(stepTitle(cur))}</h1><p>${esc(sub)}</p>
+      <a class="btn gold big" href="#step-${cur}">${ic("play", 22)} ${done ? "Start" : "Start first lesson"}</a></section>`;
   } else {
-    h += `<section class="today done-all"><div class="stars">${ic("star")}${ic("star")}${ic("star")}</div><h1>Mubarak ho!</h1><p>Aapne poori training kar li. Ab manager aapka floor test lenge.</p></section>`;
+    h += `<section class="today done-all"><div class="stars">${ic("star")}${ic("star")}${ic("star")}</div><h1>Congratulations!</h1><p>You have finished the training. Your manager will now do your floor test.</p></section>`;
   }
-  h += `<div class="prog2"><div class="l"><span>Aapki training</span><span>${done} / ${tot} poore</span></div><div class="t"><i style="width:${Math.round(done / tot * 100)}%"></i></div></div>`;
-  if (due) h += `<div class="rev2"><b>Dohrai karo</b><p>${due} dish jo pichhli baar galat hui thi.</p><a class="btn" href="#revise">${ic("repeat", 22)} Dohrai shuru karo</a></div>`;
-  h += `<div class="stack2"><a class="btn link" href="#course">Poora course dekho</a><a class="btn link" href="#guide">Guest se kaise baat karein (guide)</a></div>`;
+  h += `<div class="prog2"><div class="l"><span>Your training</span><span>${done} / ${tot} done</span></div><div class="t"><i style="width:${Math.round(done / tot * 100)}%"></i></div></div>`;
+  if (due) h += `<div class="rev2"><b>Revision</b><p>${plural(due, "dish")} you got wrong last time.</p><a class="btn" href="#revise">${ic("repeat", 22)} Start revision</a></div>`;
+  h += `<div class="stack2"><a class="btn link" href="#course">See full course</a><a class="btn link" href="#guide">How to talk to guests (guide)</a></div>`;
   return h;
 }
 function vCourse() {
   const cur = curStep();
-  let h = `<div class="hrow"><h2>Poora course</h2>${help("Yeh poore 21 din ka course hai. Hara tick matlab poora. Taala matlab abhi band hai.")}</div><ol class="path">`;
+  let h = `<div class="hrow"><h2>Full course</h2>${help("यह पूरे इक्कीस दिन का कोर्स है। हरा टिक मतलब पूरा। ताला मतलब अभी बंद है।")}</div><ol class="path">`;
   let last = "";
   for (const id of ORDER) {
-    const s = STEP[id], sec = s.day <= 12 ? "Khana" : s.day <= 16 ? "Drinks" : "Bechna aur Final Test";
+    const s = STEP[id], sec = s.day <= 12 ? "Food" : s.day <= 16 ? "Drinks" : "Selling and Final Test";
     if (sec !== last) { h += `<li class="sec">${sec}</li>`; last = sec; }
     const ok = passed(id), un = unlocked(id), st = S.steps[id];
     h += `<li><a class="card step ${ok ? "done" : ""} ${id === cur ? "cur" : ""} ${!un ? "lock" : ""}" href="${un ? "#step-" + id : "#course"}">
-      <span class="n">${ok ? ic("check") : !un ? ic("lock") : s.type === "test" ? "Test" : "Din<b>" + s.day + "</b>"}</span>
-      <span><h3>${esc(stepTitle(id))}</h3><span class="s">${s.items ? s.items.length + " dish" : s.type === "test" ? s.n + " sawaal" : "Lines + sawaal"}</span></span>
+      <span class="n">${ok ? ic("check") : !un ? ic("lock") : s.type === "test" ? "Test" : "Day<b>" + s.day + "</b>"}</span>
+      <span><h3>${esc(stepTitle(id))}</h3><span class="s">${s.items ? plural(s.items.length, "dish") : s.type === "test" ? s.n + " questions" : "Lines + questions"}</span></span>
       <span class="sc">${st && st.best != null ? st.best + "%" : ""}</span></a></li>`;
   }
   return h + `</ol>`;
@@ -289,18 +309,18 @@ function vCourse() {
 let menuState = { q: "", f: "", cat: "" };
 function vMenu() {
   const { q, f, cat } = menuState;
-  const fil = [["", "Sab"], ["C", "Chef special"], ["J", "Jain"], ["V", "Vegan"], ["S", "Teekha"], ["B", "Bartender"]];
+  const fil = [["", "All"], ["C", "Chef special"], ["J", "Jain"], ["V", "Vegan"], ["S", "Spicy"], ["B", "Bartender"]];
   let its = M.items;
   if (cat) its = its.filter(i => i.cat === cat);
   if (f) its = its.filter(i => i.marks.includes(f));
   if (q) { const ql = q.toLowerCase(); its = its.filter(i => (i.name + " " + i.en + " " + i.hi + " " + i.key).toLowerCase().includes(ql)); }
   const cats = !q && !f && !cat;
-  let h = `<div class="hrow"><h2>Menu</h2>${help("Kisi bhi dish ka naam likho, ya neeche category pe tap karo.")}</div>
-  <div class="search">${ic("search")}<input id="q" type="search" placeholder="Dish ka naam likho…" value="${esc(q)}" aria-label="Dish khojo"></div>
+  let h = `<div class="hrow"><h2>Menu</h2>${help("किसी भी डिश का नाम लिखो, या नीचे कैटेगरी पर टैप करो।")}</div>
+  <div class="search">${ic("search")}<input id="q" type="search" placeholder="Type a dish name…" value="${esc(q)}" aria-label="Search dishes"></div>
   <div class="filters">${fil.map(([k, l]) => `<button data-f="${k}" class="${f === k ? "on" : ""}">${l}</button>`).join("")}</div>`;
-  if (cat) h += `<button class="btn ghost" data-cat="" style="margin-top:8px">${ic("back", 20)} Sab category</button><div class="sec">${esc(M.cats[cat].label)}</div>`;
+  if (cat) h += `<button class="btn ghost" data-cat="" style="margin-top:8px">${ic("back", 20)} All categories</button><div class="sec">${esc(M.cats[cat].label)}</div>`;
   if (cats) h += `<div class="cats">${Object.entries(M.cats).map(([k, c]) => `<button class="cat" data-cat="${k}" style="--c:${c.color}">${esc(c.label)}<i>${M.items.filter(i => i.cat === k).length} items</i></button>`).join("")}</div>`;
-  else h += `<div class="list">${its.map(i => `<a class="card li" href="#dish-${i.id}">${photo(i)}<span><b>${esc(i.name)}</b><small>${esc(S.lang === "en" ? i.en : i.hi)}</small></span><span class="price">${esc(money(i.price))}</span></a>`).join("") || `<p class="mute">Kuch nahi mila. Doosra naam likho.</p>`}</div>`;
+  else h += `<div class="list">${its.map(i => `<a class="card li" href="#dish-${i.id}">${photo(i)}<span><b>${esc(i.name)}</b><small>${esc(S.lang === "en" ? i.en : i.hi)}</small></span><span class="price">${esc(money(i.price))}</span></a>`).join("") || `<p class="mute">Nothing found. Try another name.</p>`}</div>`;
   return h;
 }
 function bindMenu() {
@@ -309,51 +329,58 @@ function bindMenu() {
   $$("[data-f]").forEach(b => b.onclick = () => { menuState.f = b.dataset.f; render(); });
   $$("[data-cat]").forEach(b => b.onclick = () => { menuState.cat = b.dataset.cat; render(); window.scrollTo(0, 0); });
 }
-const vDish = id => IT[id] ? `<button class="btn ghost" onclick="history.back()" style="margin-bottom:12px">${ic("back", 20)} Wapas</button>${dishCard(IT[id])}` : `<p>Nahi mila.</p>`;
+const vDish = id => IT[id] ? `<button class="btn ghost" onclick="history.back()" style="margin-bottom:12px">${ic("back", 20)} Back</button>${dishCard(IT[id])}` : `<p>Not found.</p>`;
 
 /* ---------- guide ---------- */
-function lineBox(hi, en, lbl) {
-  const a = S.lang === "en" ? en : hi, b = S.lang === "en" ? hi : en;
-  return `<div class="say"><div class="lbl">${lbl || "Bolo"}</div><p>${esc(a)}</p><p class="en">${esc(b)}</p>
-    <div class="spk"><button data-sp="${esc(hi)}" data-l="hi">${ic("spk", 18)} Hinglish</button><button data-sp="${esc(en)}" data-l="en">${ic("spk", 18)} English</button></div></div>`;
+function lineBox(m, lbl) {
+  const en = S.lang === "en";
+  return `<div class="say"><div class="lbl">${lbl}</div><p>${esc(en ? m.en : m.hi)}</p><p class="en">${esc(en ? m.hi : m.en)}</p>
+    <div class="spk"><button data-vt="${esc(m.hv)}" data-vl="hi">${ic("spk", 18)} Hinglish</button><button data-vt="${esc(m.en)}" data-vl="en">${ic("spk", 18)} English</button></div></div>`;
 }
 function vGuide() {
   const g = M.selling;
-  return `<button class="btn ghost" onclick="history.back()" style="margin-bottom:12px">${ic("back", 20)} Wapas</button>
-  <div class="hrow"><h2>Guest se kaise baat karein</h2>${help("Har table pe bechne ke 7 mauke hain. Har mauke ki line suno aur yaad karo.")}</div>
-  <div class="sec">Bechne ke 7 mauke</div><p class="sub">Hamesha ek dish ka naam aur ek swaad ka shabd bolo. "Kuch aur?" kabhi mat poochho.</p>
-  ${g.moments.map(m => `<div class="card gm"><div class="h"><span class="num">${m.n}</span><div><h3>${esc(m.ht)}</h3><span class="small mute">${esc(m.who)}</span></div></div>${lineBox(m.hi, m.en)}<div class="tip">${esc(m.tip)}</div></div>`).join("")}
-  <div class="sec">Guest ke sawaal</div>
-  ${g.faq.map(m => `<div class="card gm"><h3>"${esc(m.hq)}"</h3>${lineBox(m.hi, m.en, "Jawab")}<div class="tip">${esc(m.tip)}</div></div>`).join("")}
-  <div class="sec">Kis dish ke saath kya</div>
-  <div class="card" style="padding:6px 12px;margin-top:10px"><table><tr><th>Guest ne liya</th><th>Aap suggest karo</th></tr>${g.pairing.map(p => `<tr><td>${esc(p[0])}</td><td>${esc(p[1])}</td></tr>`).join("")}</table></div>
-  <div class="sec">Portion aur time</div>
-  <div class="card" style="padding:6px 12px;margin-top:10px"><table>${[["Soup / Salad", "225 g"], ["Starter", "120–200 g"], ["Main course", "350 g (1–2 log)"], ["Dessert", "125 g"], ["Mocktail", "225 ml"], ["Roti / Naan", "1 piece"], ["Khana banne ka time", "Lagbhag 25 minute"]].map(r => `<tr><td>${r[0]}</td><td><b>${r[1]}</b></td></tr>`).join("")}</table></div>`;
+  return `<button class="btn ghost" onclick="history.back()" style="margin-bottom:12px">${ic("back", 20)} Back</button>
+  <div class="hrow"><h2>How to talk to guests</h2>${help("हर टेबल पर बेचने के सात मौके हैं। हर मौके की लाइन सुनो और याद करो।")}</div>
+  <div class="sec">7 selling moments</div><p class="sub">Always say one dish name and one taste word. Never ask "anything else?"</p>
+  ${g.moments.map(m => `<div class="card gm"><div class="h"><span class="num">${m.n}</span><div><h3>${esc(m.title)}</h3><span class="small mute">${esc(m.who)}</span></div></div>${lineBox(m, "Say")}<div class="tip">${esc(m.tip)}</div></div>`).join("")}
+  <div class="sec">Guest questions</div>
+  ${g.faq.map(m => `<div class="card gm"><h3>"${esc(m.q)}"</h3>${lineBox(m, "Answer")}<div class="tip">${esc(m.tip)}</div></div>`).join("")}
+  <div class="sec">What goes with what</div>
+  <div class="card" style="padding:6px 12px;margin-top:10px"><table><tr><th>Guest ordered</th><th>You suggest</th></tr>${g.pairing.map(p => `<tr><td>${esc(p[0])}</td><td>${esc(p[1])}</td></tr>`).join("")}</table></div>
+  <div class="sec">Portions and time</div>
+  <div class="card" style="padding:6px 12px;margin-top:10px"><table>${[["Soup / Salad", "225 g"], ["Starter", "120–200 g"], ["Main course", "350 g (1–2 people)"], ["Dessert", "125 g"], ["Mocktail", "225 ml"], ["Roti / Naan", "1 piece"], ["Cooking time", "About 25 minutes"]].map(r => `<tr><td>${r[0]}</td><td><b>${r[1]}</b></td></tr>`).join("")}</table></div>`;
 }
 
 /* ---------- score ---------- */
 function vScore() {
   const lv = level(), due = dueRev().length;
-  const md = [["Bronze", "bronze", lv !== "Trainee", "Test 1 aur Test 2 pass"], ["Silver", "silver", lv === "Silver" || lv === "Gold", "Final Test pass"], ["Gold", "gold", lv === "Gold", "Floor test bhi pass"]];
-  return `<div class="hrow"><h2>Mera Score</h2>${help("Yahan aapke sitare aur medal hain. Sahi jawab pe sitara milta hai.")}</div>
-  <div class="kpi"><div class="bigstat"><b>${S.xp}</b><span>Sitare</span></div><div class="bigstat"><b>${nPassed()}/${ORDER.length}</b><span>Din poore</span></div></div>
-  <div class="sec">Medal</div><div class="medals">${md.map(m => `<div class="medal ${m[1]} ${m[2] ? "on" : ""}"><div class="ic">${ic("medal", 28)}</div>${m[0]}<small>${m[3]}</small></div>`).join("")}</div>
+  const md = [["Bronze", "bronze", lv !== "Trainee", "Test 1 and Test 2 passed"], ["Silver", "silver", lv === "Silver" || lv === "Gold", "Final Test passed"], ["Gold", "gold", lv === "Gold", "Floor test also passed"]];
+  return `<div class="hrow"><h2>My Score</h2>${help("यहाँ आपके स्टार्स और मेडल हैं। हर सही जवाब पर एक स्टार मिलता है।")}</div>
+  <div class="kpi"><div class="bigstat"><b>${S.xp}</b><span>Stars</span></div><div class="bigstat"><b>${nPassed()}/${ORDER.length}</b><span>Days done</span></div></div>
+  <div class="sec">Medals</div><div class="medals">${md.map(m => `<div class="medal ${m[1]} ${m[2] ? "on" : ""}"><div class="ic">${ic("medal", 28)}</div>${m[0]}<small>${m[3]}</small></div>`).join("")}</div>
   <div class="sec">Practice</div>
-  <div class="stack2">${due ? `<a class="btn" href="#revise">${ic("repeat", 22)} Dohrai karo (${due})</a>` : ""}
-    <a class="btn gold" href="#quick">${ic("quiz", 22)} Practice quiz – 10 sawaal</a>
-    <a class="btn ghost" href="#guide">${ic("guide", 22)} Guest se kaise baat karein</a></div>
-  <div class="sec">Setting</div>
-  <div class="card" style="padding:14px"><div style="font-weight:600;margin-bottom:8px">Pehle kaunsi line dikhe</div>
+  <div class="stack2">${due ? `<a class="btn" href="#revise">${ic("repeat", 22)} Revision (${due})</a>` : ""}
+    <a class="btn gold" href="#quick">${ic("quiz", 22)} Practice quiz – 10 questions</a>
+    <a class="btn ghost" href="#guide">${ic("guide", 22)} How to talk to guests</a></div>
+  <div class="sec">Settings</div>
+  <div class="card" style="padding:14px"><div style="font-weight:600;margin-bottom:8px">Show this line first</div>
     <div class="seg"><button data-lang="hi" class="${S.lang !== "en" ? "on" : ""}">Hinglish</button><button data-lang="en" class="${S.lang === "en" ? "on" : ""}">English</button></div>
-    <div style="font-weight:600;margin:16px 0 8px">Awaaz ki speed</div>
-    <div class="seg"><button data-rate="0.8" class="${S.rate < 0.85 ? "on" : ""}">Dheere</button><button data-rate="1" class="${S.rate >= 0.85 ? "on" : ""}">Normal</button></div></div>
-  <p class="small mute" style="margin-top:14px">${user.role ? esc(user.role) + " · " : ""}${esc(user.outlet || CFG.outlet || "Enjoy Restaurant")} · ${API ? (queue.length ? queue.length + " score upload baaki" : "Score save ho gaya") : "Demo – score isi phone mein"}</p>
+    <div style="font-weight:600;margin:16px 0 8px">Voice speed</div>
+    <div class="seg"><button data-rate="0.8" class="${S.rate < 0.85 ? "on" : ""}">Slow</button><button data-rate="1" class="${S.rate >= 0.85 ? "on" : ""}">Normal</button></div>
+    <button class="btn ghost" id="vtest" style="margin-top:14px">${ic("spk", 20)} Test the voice</button>
+    <p class="small mute" style="margin:8px 0 0" id="vinfo"></p></div>
+  <p class="small mute" style="margin-top:14px">${user.role ? esc(user.role) + " · " : ""}${esc(user.outlet || CFG.outlet || "Enjoy Restaurant")} · ${API ? (queue.length ? queue.length + " scores waiting to upload" : "Scores saved") : "Demo – scores saved on this phone only"}</p>
   <button class="btn link" id="logout">Log out</button>`;
 }
 function bindScore() {
   $$("[data-lang]").forEach(b => b.onclick = () => { S.lang = b.dataset.lang; save(); render(); });
-  $$("[data-rate]").forEach(b => b.onclick = () => { S.rate = +b.dataset.rate; save(); render(); speak("Awaaz ki speed theek hai?", "hi"); });
-  $("#logout").onclick = () => { if (!$("#logout").dataset.sure) { $("#logout").dataset.sure = 1; $("#logout").textContent = "Pakka log out karna hai? Dobara tap karo"; return; } LS.set("ema.user", null); user = null; location.hash = ""; boot(); };
+  $$("[data-rate]").forEach(b => b.onclick = () => { S.rate = +b.dataset.rate; save(); render(); speak("आवाज़ की स्पीड ठीक है?", "hi"); });
+  $("#vtest").onclick = () => {
+    pickVoices();
+    $("#vinfo").textContent = VO.hi ? `Hindi voice: ${VO.hi.name}` : "No Hindi voice on this phone. See the setup guide to add one.";
+    sayAll([["नमस्ते! यह हिंदी आवाज़ है।", "hi"], ["Paneer Butter Masala", "en"]]);
+  };
+  $("#logout").onclick = () => { if (!$("#logout").dataset.sure) { $("#logout").dataset.sure = 1; $("#logout").textContent = "Tap again to log out"; return; } LS.set("ema.user", null); user = null; location.hash = ""; boot(); };
 }
 
 /* ---------- player ---------- */
@@ -364,74 +391,70 @@ function startStep(id) {
   if (!s || !unlocked(id)) { location.hash = "#home"; return; }
   if (s.type === "lesson") P = { id, kind: "lesson", phase: "learn", i: 0, items: s.items };
   else if (s.type === "selling" || s.type === "guest") P = { id, kind: s.type, phase: "learn", i: 0, items: s.type === "selling" ? M.selling.moments : M.selling.faq };
-  else { P = { id, kind: "test", phase: "ready" }; }
+  else P = { id, kind: "test", phase: "ready" };
   renderP(true);
 }
 function initQuiz(qs) { Object.assign(P, { phase: "quiz", qs, qi: 0, right: 0, missed: [], ans: null }); }
 function startPractice(kind) {
   if (kind === "revise") {
-    const ids = dueRev(); if (!ids.length) { toast("Aaj dohrai ke liye kuch nahi"); location.hash = "#home"; return; }
+    const ids = dueRev(); if (!ids.length) { toast("Nothing to revise today"); location.hash = "#home"; return; }
     P = { id: null, kind }; initQuiz(pick(ids, 12).map(id => makeQ(IT[id], M.items)));
   } else { P = { id: null, kind: "quick" }; initQuiz(buildQuiz({ from: "all" }, 10)); }
   renderP();
 }
-function closeBtn() { return `<button class="close" id="pclose" aria-label="Band karo">${ic("x")}</button>`; }
+const closeBtn = () => `<button class="close" id="pclose" aria-label="Close">${ic("x")}</button>`;
+function curVoice() {
+  if (P.kind === "lesson") return lineVoice(IT[P.items[P.i]]);
+  const m = P.items[P.i]; return S.lang === "en" ? [m.en, "en"] : [m.hv, "hi"];
+}
 function learnScreen() {
-  const n = P.items.length, last = P.i >= n - 1;
+  const n = P.items.length, last = P.i >= n - 1, en = S.lang === "en";
   let card, title;
   if (P.kind === "lesson") { card = dishCard(IT[P.items[P.i]]); title = `Dish ${P.i + 1} / ${n}`; }
   else {
-    const m = P.items[P.i];
-    title = `${P.kind === "selling" ? "Mauka" : "Sawaal"} ${P.i + 1} / ${n}`;
-    card = `<div class="card gm">${P.kind === "selling" ? `<div class="h"><span class="num">${m.n}</span><div><h3>${esc(m.ht)}</h3><span class="small mute">${esc(m.who)}</span></div></div>` : `<h3>Guest poochhe: "${esc(m.hq)}"</h3>`}
-      <div class="say"><div class="lbl">${P.kind === "selling" ? "Aap bolo" : "Aapka jawab"}</div><p>${esc(S.lang === "en" ? m.en : m.hi)}</p>
-      <button class="btn gold bigspk" data-sp="${esc(S.lang === "en" ? m.en : m.hi)}" data-l="${S.lang === "en" ? "en" : "hi"}">${ic("spk", 24)} Suno</button></div>
-      <details class="more"><summary>Aur jaano</summary><p style="margin:8px 0">${esc(S.lang === "en" ? m.hi : m.en)}</p><p class="mute" style="margin:0">${esc(m.tip)}</p></details></div>`;
+    const m = P.items[P.i], [vt, vl] = curVoice();
+    title = `${P.kind === "selling" ? "Moment" : "Question"} ${P.i + 1} / ${n}`;
+    card = `<div class="card gm">${P.kind === "selling" ? `<div class="h"><span class="num">${m.n}</span><div><h3>${esc(m.title)}</h3><span class="small mute">${esc(m.who)}</span></div></div>` : `<h3>Guest asks: "${esc(m.q)}"</h3>`}
+      <div class="say"><div class="lbl">${P.kind === "selling" ? "You say" : "Your answer"}</div><p>${esc(en ? m.en : m.hi)}</p>
+      <button class="btn gold bigspk" data-vt="${esc(vt)}" data-vl="${vl}">${ic("spk", 24)} Listen</button></div>
+      <details class="more"><summary>More</summary><p style="margin:8px 0">${esc(en ? m.hi : m.en)}</p><p class="mute" style="margin:0">${esc(m.tip)}</p></details></div>`;
   }
   return `<div class="phase"><span class="count">${esc(title)}</span>${closeBtn()}</div><div class="bar"><i style="width:${Math.round((P.i + 1) / n * 50)}%"></i></div>
     ${card}
-    <div class="stickybot"><button class="btn gold big" id="lnext">${last ? "Ab quiz" : "Aage"} ${ic("next", 22)}</button>
-    ${P.i > 0 ? `<button class="btn link" id="lprev" style="width:100%">Peeche jao</button>` : ""}</div>`;
-}
-function curLine() {
-  if (P.kind === "lesson") { const it = IT[P.items[P.i]]; return S.lang === "en" ? [it.en, "en"] : [it.hi, "hi"]; }
-  const m = P.items[P.i]; return S.lang === "en" ? [m.en, "en"] : [m.hi, "hi"];
+    <div class="stickybot"><button class="btn gold big" id="lnext">${last ? "Go to quiz" : "Next"} ${ic("next", 22)}</button>
+    ${P.i > 0 ? `<button class="btn link" id="lprev" style="width:100%">Back</button>` : ""}</div>`;
 }
 function readyScreen() {
   const s = STEP[P.id], n = P.kind === "lesson" ? qCount(s) : P.kind === "test" ? s.n : 10;
   P.n = n;
   return `<div class="phase"><span class="count">${esc(stepTitle(P.id))}</span>${closeBtn()}</div>
-    <div class="intro" style="min-height:auto;padding-top:30px"><div class="ico">${ic("quiz")}</div><h1>${P.kind === "test" ? "Test ka time" : "Ab chhota quiz"}</h1>
-    <p>${n} sawaal. Har sawaal mein 3 jawab. ${need(n)} sahi = pass.</p>
-    <button class="btn ghost" data-sp="${esc(`${n} sawaal hain. Har sawaal mein teen jawab. ${need(n)} sahi jawab dene par pass.`)}" data-l="hi">${ic("spk", 22)} Suno</button>
-    <button class="btn gold big" id="qstart">${ic("play", 22)} Quiz shuru karo</button>
-    ${P.kind !== "test" ? `<button class="btn link" id="relearn">Pehle dobara dekhna hai</button>` : ""}</div>`;
+    <div class="intro" style="min-height:auto;padding-top:30px"><div class="ico">${ic("quiz")}</div><h1>${P.kind === "test" ? "Test time" : "Short quiz"}</h1>
+    <p>${n} questions. 3 answers each. ${need(n)} correct = pass.</p>
+    <button class="btn ghost" data-vt="${esc(`${n} सवाल हैं। हर सवाल में तीन जवाब। ${need(n)} सही जवाब देने पर पास।`)}" data-vl="hi">${ic("spk", 22)} Listen</button>
+    <button class="btn gold big" id="qstart">${ic("play", 22)} Start quiz</button>
+    ${P.kind !== "test" ? `<button class="btn link" id="relearn">See the ${P.kind === "lesson" ? "dishes" : "lines"} again</button>` : ""}</div>`;
 }
 function quizScreen() {
   const q = P.qs[P.qi], tot = P.qs.length, answered = P.ans != null, ok = answered && q.o[P.ans] === q.a;
-  const title = P.kind === "revise" ? "Dohrai" : P.kind === "quick" ? "Practice quiz" : stepTitle(P.id);
-  const readAll = q.q + ". " + q.o.map((o, k) => `${["Ek", "Do", "Teen"][k]}: ${o}`).join(". ");
-  return `<div class="phase"><span class="count">${esc(title)} · Sawaal ${P.qi + 1} / ${tot}</span>${closeBtn()}</div><div class="bar"><i style="width:${Math.round((P.id && P.kind !== "test" ? 50 : 0) + (P.id && P.kind !== "test" ? 50 : 100) * P.qi / tot)}%"></i></div>
+  const title = P.kind === "revise" ? "Revision" : P.kind === "quick" ? "Practice quiz" : stepTitle(P.id);
+  const pct = P.id && P.kind !== "test" ? 50 + 50 * P.qi / tot : 100 * P.qi / tot;
+  return `<div class="phase"><span class="count">${esc(title)} · Question ${P.qi + 1} / ${tot}</span>${closeBtn()}</div><div class="bar"><i style="width:${Math.round(pct)}%"></i></div>
     <div class="card q">
-    ${q.img ? `<img class="ph" src="${esc(q.img)}" alt="Dish ki photo" data-alt="${esc(IT[q.it].hi)}" onerror="imgFail(this)">` : ""}
+    ${q.img ? `<img class="ph" src="${esc(q.img)}" alt="Dish photo" data-alt="${esc(IT[q.it].hi)}" onerror="imgFail(this)">` : ""}
     ${q.line ? `<div class="qline">"${esc(q.line)}"</div>` : ""}
-    ${q.say ? `<button class="btn gold big play" id="playq">${ic("spk", 26)} Line suno</button><div style="height:12px"></div>` : ""}
+    ${q.say ? `<button class="btn gold big play" id="playq">${ic("spk", 26)} Play the line</button><div style="height:12px"></div>` : ""}
     <p class="qt">${esc(q.q)}</p>
     <div class="opts">${q.o.map((o, k) => `<button class="opt ${answered ? (o === q.a ? "ok" : k === P.ans ? "bad" : "") : ""}" data-o="${k}" ${answered ? "disabled" : ""}><span class="k">${k + 1}</span><span>${esc(o)}</span></button>`).join("")}</div>
-    ${!answered ? `<button class="btn ghost" data-sp="${esc(readAll)}" data-l="hi" style="margin-top:12px">${ic("spk", 22)} Sawaal suno</button>` : ""}
-    ${answered ? `<div class="fb ${ok ? "ok" : "bad"}">${ok ? "Sahi! Ek sitara mila" : "Koi baat nahi. Sahi jawab yeh hai: " + esc(q.a)}${q.why ? `<div style="font-weight:500;margin-top:6px;font-size:16px">${esc(q.why)}</div>` : ""}</div>
-      <button class="btn gold big" id="nextq" style="margin-top:12px">${P.qi + 1 < tot ? "Agla sawaal" : "Result dekho"} ${ic("next", 22)}</button>` : ""}
+    ${!answered ? `<button class="btn ghost" id="readq" style="margin-top:12px">${ic("spk", 22)} Listen to question</button>` : ""}
+    ${answered ? `<div class="fb ${ok ? "ok" : "bad"}">${ok ? "Correct! You got a star" : "No problem. The right answer is: " + esc(q.a)}${q.why ? `<div style="font-weight:500;margin-top:6px;font-size:16px">${esc(q.why)}</div>` : ""}</div>
+      <button class="btn gold big" id="nextq" style="margin-top:12px">${P.qi + 1 < tot ? "Next question" : "See result"} ${ic("next", 22)}</button>` : ""}
     </div>`;
 }
 function renderP(autoSpeak) {
   hush();
-  let h = "";
-  if (P.phase === "learn") h = learnScreen();
-  else if (P.phase === "ready") h = readyScreen();
-  else if (P.phase === "quiz") h = quizScreen();
-  else h = P.resHtml;
+  const h = P.phase === "learn" ? learnScreen() : P.phase === "ready" ? readyScreen() : P.phase === "quiz" ? quizScreen() : P.resHtml;
   $("#view").innerHTML = h; window.scrollTo(0, 0); bindP();
-  if (autoSpeak && P.phase === "learn") { const [t, l] = curLine(); speak(t, l); }
+  if (autoSpeak && P.phase === "learn") { const [t, l] = curVoice(); speak(t, l); }
 }
 function bindP() {
   const c = $("#pclose"); if (c) c.onclick = () => { hush(); P = null; if (location.hash === "#home") render(); else location.hash = "#home"; };
@@ -442,13 +465,15 @@ function bindP() {
   if (P.phase === "quiz") {
     const q = P.qs[P.qi];
     const pl = $("#playq"); if (pl) pl.onclick = () => speak(q.say, "hi");
+    const rq = $("#readq"); if (rq) rq.onclick = () => sayAll(questionVoice(q));
     $$("[data-o]").forEach(b => b.onclick = () => {
       if (P.ans != null) return;
       P.ans = +b.dataset.o; const ok = q.o[P.ans] === q.a;
       if (ok) { P.right++; S.xp += 1; } else { P.missed.push(q); if (q.it && P.kind !== "revise") addRev(q.it); }
       if (P.kind === "revise" && q.it) revAnswer(q.it, ok);
       save(); renderP(); shell(false);
-      speak(ok ? "Sahi!" : "Sahi jawab hai: " + q.a, "hi");
+      const ai = q.o.indexOf(q.a);
+      sayAll(ok ? [["सही!", "hi"]] : [["सही जवाब है:", "hi"], ...q.ov[ai], ...(q.wv ? [[q.wv, "hi"]] : [])]);
       $("#nextq").scrollIntoView({ block: "nearest", behavior: "smooth" });
     });
     const nx = $("#nextq"); if (nx) nx.onclick = () => { P.qi++; P.ans = null; if (P.qi >= P.qs.length) finish(); else renderP(); };
@@ -475,19 +500,19 @@ function finish() {
   save();
   const nextId = P.id && pass ? curStep() : null;
   const nStars = pct === 100 ? 3 : pass ? 2 : pct >= 50 ? 1 : 0;
-  const isPractice = !P.id;
-  const head = isPractice ? "Bahut accha!" : pass ? "Shabaash! Pass ho gaye" : "Thoda aur practice – aap kar sakte ho!";
+  const practice = !P.id;
+  const head = practice ? "Very good!" : pass ? "Well done! You passed" : "A little more practice – you can do it!";
   P.phase = "result";
   P.resHtml = `<div class="card res"><div class="stars">${[0, 1, 2].map(k => `<span class="${k < nStars ? "" : "off"}">${ic("star")}</span>`).join("")}</div>
-    <h2>${esc(head)}</h2><p class="mute">${tot} mein se <b>${P.right}</b> sahi${!isPractice && !pass ? ` · pass ke liye ${need(tot)} chahiye` : ""}${bonus ? ` · ${bonus} extra sitare` : ""}</p>
-    <div class="stack2">${!isPractice && !pass ? `<button class="btn gold big" id="retry">${ic("repeat", 22)} Dobara karo</button>` : ""}
-    ${nextId ? `<a class="btn gold big" href="#step-${nextId}">${ic("play", 22)} Agla lesson: ${esc(stepTitle(nextId))}</a>` : ""}
-    <button class="btn ${(!isPractice && !pass) || nextId ? "link" : "gold big"}" id="goon">${(!isPractice && !pass) ? "Baad mein karunga" : "Home pe jao"}</button></div>
-    ${P.missed.length ? `<div class="miss"><div class="sec" style="margin-top:8px">Yeh dobara dekho</div>${P.missed.map(q => q.it
+    <h2>${esc(head)}</h2><p class="mute"><b>${P.right}</b> of ${tot} correct${!practice && !pass ? ` · ${need(tot)} needed to pass` : ""}${bonus ? ` · ${bonus} bonus stars` : ""}</p>
+    <div class="stack2">${!practice && !pass ? `<button class="btn gold big" id="retry">${ic("repeat", 22)} Try again</button>` : ""}
+    ${nextId ? `<a class="btn gold big" href="#step-${nextId}">${ic("play", 22)} Next lesson: ${esc(stepTitle(nextId))}</a>` : ""}
+    <button class="btn ${(!practice && !pass) || nextId ? "link" : "gold big"}" id="goon">${(!practice && !pass) ? "Later" : "Go home"}</button></div>
+    ${P.missed.length ? `<div class="miss"><div class="sec" style="margin-top:8px">Look at these again</div>${P.missed.map(q => q.it
       ? `<div><b>${esc(IT[q.it].name)}</b><br>${esc(IT[q.it].hi)}</div>`
       : `<div><b>${esc(q.a)}</b>${q.why ? "<br>" + esc(q.why) : ""}</div>`).join("")}</div>` : ""}</div>`;
   renderP(); shell(false);
-  speak(isPractice ? "Bahut accha!" : pass ? "Shabaash! Aap pass ho gaye." : "Koi baat nahi. Thodi aur practice karo, aur dobara try karo.", "hi");
+  speak(practice ? "बहुत अच्छा!" : pass ? "शाबाश! आप पास हो गए।" : "कोई बात नहीं। थोड़ी और प्रैक्टिस करो, और दोबारा ट्राई करो।", "hi");
 }
 
 /* ---------- manager (English) ---------- */
@@ -544,6 +569,8 @@ function bindHuddle() {
   $("#hnext").onclick = () => { if (!H.show) H.show = true; else if (H.qi < 4) { H.qi++; H.show = false; } else { H = null; location.hash = "#manager"; return; } render(); };
 }
 
+
+
 /* ---------- router ---------- */
 function render() {
   if (!user) return;
@@ -570,53 +597,56 @@ window.addEventListener("hashchange", () => { hush(); P = null; render(); });
 let pinBuf = "";
 function loginShell(inner) {
   $("#top").hidden = true; $("#tabs").hidden = true;
-  $("#view").outerHTML = `<main id="view" class="login"><div class="wrap"><img src="${window.LOGO}" alt="Rajhans"><div class="eyebrow">Enjoy Restaurant · Menu Training</div><h1>Rajhans Academy</h1><p>Har dish seekho. Guest ko acche se batao.</p>
+  $("#view").outerHTML = `<main id="view" class="login"><div class="wrap"><img src="${window.LOGO}" alt="Rajhans"><div class="eyebrow">Enjoy Restaurant · Menu Training</div><h1>Rajhans Academy</h1><p>Learn every dish. Explain it well to guests.</p>
     <div class="card">${inner}</div></div></main>`;
 }
-function errHi(m) {
-  if (/Wrong employee code or PIN/i.test(m)) return "Code ya PIN galat hai. Dobara try karo.";
-  if (/not active/i.test(m)) return "Yeh login band hai. Manager se baat karo.";
-  if (/Failed to fetch|NetworkError/i.test(m)) return "Internet nahi hai. Dobara try karo.";
+function errMsg(m) {
+  if (/Wrong employee code or PIN/i.test(m)) return "Wrong code or PIN. Please try again.";
+  if (/not active/i.test(m)) return "This login is not active. Please talk to your manager.";
+  if (/Failed to fetch|NetworkError|Load failed/i.test(m)) return "No internet. Please try again.";
   return m;
 }
 function vLogin(err, keepCode) {
   if (!API) {
-    loginShell(`<label class="field">Aapka naam<input id="ln" autocomplete="name" placeholder="Jaise: Ramesh Kumar"></label>
-      <div class="field">Aapka kaam</div><div class="seg" style="grid-template-columns:repeat(3,1fr)" id="roles">${["Steward", "Captain", "Manager"].map((r, k) => `<button type="button" data-r="${r}" class="${k === 0 ? "on" : ""}">${r}</button>`).join("")}</div>
-      <p class="small" style="margin:12px 0 0">Demo – score isi phone mein save hoga.</p>
-      <button class="btn gold big" style="margin-top:16px" id="lb">Shuru karo</button>`);
+    loginShell(`<label class="field">Your name<input id="ln" autocomplete="name" placeholder="e.g. Ramesh Kumar"></label>
+      <div class="field">Your role</div><div class="seg" style="grid-template-columns:repeat(3,1fr)" id="roles">${["Steward", "Captain", "Manager"].map((r, k) => `<button type="button" data-r="${r}" class="${k === 0 ? "on" : ""}">${r}</button>`).join("")}</div>
+      <p class="small" style="margin:12px 0 0">Demo – scores are saved on this phone only.</p>
+      <button class="btn gold big" style="margin-top:16px" id="lb">Start</button>`);
     let role = "Steward";
     $$("#roles button").forEach(b => b.onclick = () => { role = b.dataset.r; $$("#roles button").forEach(x => x.classList.toggle("on", x === b)); });
     $("#lb").onclick = () => {
-      const nm = $("#ln").value.trim(); if (!nm) { $("#ln").focus(); toast("Apna naam likho"); return; }
+      const nm = $("#ln").value.trim(); if (!nm) { $("#ln").focus(); toast("Please type your name"); return; }
       user = { name: nm, role, code: "local-" + nm.toLowerCase().replace(/\W+/g, "-"), outlet: CFG.outlet || "Enjoy Restaurant" };
       LS.set("ema.user", user); boot();
     };
     return;
   }
-  loginShell(`<label class="field">Apna Employee Code likho<input id="lc" class="big-in" autocomplete="username" autocapitalize="characters" placeholder="Jaise: ST01" value="${esc(keepCode || "")}"></label>
-    <div class="field" style="margin-top:16px">4 number ka PIN</div>
+  loginShell(`<label class="field">Enter your Employee Code<input id="lc" class="big-in" autocomplete="username" autocapitalize="characters" placeholder="e.g. ST01" value="${esc(keepCode || "")}"></label>
+    <div class="field" style="margin-top:16px">Enter your 4-digit PIN</div>
     <div class="pin" id="pin">${[0, 1, 2, 3].map(() => "<i></i>").join("")}</div>
     ${err ? `<p class="err" style="text-align:center">${esc(err)}</p>` : ""}
-    <div class="keypad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button type="button" data-k="${n}">${n}</button>`).join("")}<button type="button" class="fn" data-k="c">Mitao</button><button type="button" data-k="0">0</button><button type="button" class="fn" data-k="b">${ic("back", 22)}</button></div>`);
+    <div class="keypad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button type="button" data-k="${n}">${n}</button>`).join("")}<button type="button" class="fn" data-k="c">Clear</button><button type="button" data-k="0">0</button><button type="button" class="fn" data-k="b" aria-label="Delete">${ic("back", 22)}</button></div>
+    <button class="btn gold big" id="lgo" style="margin-top:14px" disabled>${ic("login", 22)} Login</button>`);
   pinBuf = "";
-  const dots = () => $$("#pin i").forEach((d, k) => d.classList.toggle("on", k < pinBuf.length));
-  $$("[data-k]").forEach(b => b.onclick = async () => {
+  const refresh = () => { $$("#pin i").forEach((d, k) => d.classList.toggle("on", k < pinBuf.length)); $("#lgo").disabled = !(pinBuf.length === 4 && $("#lc").value.trim()); };
+  $("#lc").addEventListener("input", refresh);
+  $$("[data-k]").forEach(b => b.onclick = () => {
     const k = b.dataset.k;
     if (k === "c") pinBuf = ""; else if (k === "b") pinBuf = pinBuf.slice(0, -1); else if (pinBuf.length < 4) pinBuf += k;
-    dots();
-    if (pinBuf.length === 4) {
-      const code = $("#lc").value.trim().toUpperCase();
-      if (!code) { toast("Pehle Employee Code likho"); pinBuf = ""; dots(); $("#lc").focus(); return; }
-      $$("[data-k]").forEach(x => x.disabled = true);
-      try {
-        user = { code, pin: pinBuf };
-        const r = await api("login", {});
-        user = Object.assign(user, r.user); LS.set("ema.user", user);
-        load(); if (r.progress) mergeRemote(r.progress); save(); boot();
-      } catch (er) { user = null; vLogin(errHi(er.message), code); }
-    }
+    refresh();
   });
+  $("#lgo").onclick = async () => {
+    const code = $("#lc").value.trim().toUpperCase();
+    if (!code) { toast("Please enter your Employee Code"); $("#lc").focus(); return; }
+    if (pinBuf.length !== 4) { toast("Please enter your 4-digit PIN"); return; }
+    const btn = $("#lgo"); btn.disabled = true; btn.textContent = "Checking…";
+    try {
+      user = { code, pin: pinBuf };
+      const r = await api("login", {});
+      user = Object.assign(user, r.user); LS.set("ema.user", user);
+      load(); if (r.progress) mergeRemote(r.progress); save(); boot();
+    } catch (er) { user = null; vLogin(errMsg(er.message), code); }
+  };
 }
 function mergeRemote(rp) {
   for (const [id, st] of Object.entries(rp.steps || {})) { const l = S.steps[id]; if (!l || (st.best || 0) > (l.best || 0)) S.steps[id] = st; }
@@ -632,7 +662,7 @@ function boot() {
   render();
 }
 window.imgFail = el => { const d = document.createElement("div"); d.className = "qline"; d.textContent = "“" + el.dataset.alt + "”"; el.replaceWith(d); };
-window.__ema = { buildQuiz, makeQ };
+window.__ema = { buildQuiz, makeQ, questionVoice };
 boot();
 if ("serviceWorker" in navigator && location.protocol === "https:") { try { navigator.serviceWorker.register("sw.js").catch(() => {}); } catch (e) {} }
 }
